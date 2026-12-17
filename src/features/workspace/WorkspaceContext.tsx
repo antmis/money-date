@@ -10,6 +10,7 @@ export interface Business {
 interface WorkspaceContextValue {
   activeBusiness: Business | null
   loading: boolean
+  connectionError: boolean
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
@@ -18,6 +19,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const [activeBusiness, setActiveBusiness] = useState<Business | null>(null)
   const [loading, setLoading] = useState(true)
+  const [connectionError, setConnectionError] = useState(false)
 
   useEffect(() => {
     if (!user) {
@@ -27,6 +29,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
 
     setLoading(true)
+    setConnectionError(false)
 
     supabase
       .from('businesses')
@@ -36,7 +39,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       .limit(1)
       .maybeSingle()
       .then(async ({ data, error }) => {
-        if (error) { setLoading(false); return }
+        if (error) { setConnectionError(true); setLoading(false); return }
 
         if (data) {
           setActiveBusiness({ id: data.id as string, name: data.name as string })
@@ -52,6 +55,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
           .select('id, name')
           .single()
 
+        if (createError) setConnectionError(true)
+
         if (!createError && created) {
           setActiveBusiness({ id: created.id as string, name: created.name as string })
         }
@@ -60,7 +65,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id])
 
   return (
-    <WorkspaceContext.Provider value={{ activeBusiness, loading }}>
+    <WorkspaceContext.Provider value={{ activeBusiness, loading, connectionError }}>
       {children}
     </WorkspaceContext.Provider>
   )
